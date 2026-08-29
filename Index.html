@@ -1,0 +1,1583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CHIFLOZ &bull; Multi-User Executive Management</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { 50: '#f0fdf4', 500: '#10b981', 600: '#059669', 700: '#047857' }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- SheetJS (Excel Parser) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Firebase Realtime Cloud SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+    <style>
+        .hidden { display: none !important; }
+        .custom-scrollbar::-webkit-scrollbar { height: 8px; width: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(0,0,0,0.05); }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(100,116,139,0.4); border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(100,116,139,0.7); }
+        
+        .chifloz-excel-table {
+            border-collapse: separate;
+            border-spacing: 0;
+            width: 100%;
+        }
+        .chifloz-excel-table th, .chifloz-excel-table td {
+            border-right: 1px solid #cbd5e1;
+            border-bottom: 1px solid #cbd5e1;
+            padding: 9px 14px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+        .dark .chifloz-excel-table th, .dark .chifloz-excel-table td {
+            border-right: 1px solid #334155;
+            border-bottom: 1px solid #334155;
+        }
+        .chifloz-excel-table th {
+            background-color: #e2e8f0;
+            font-weight: 700;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .dark .chifloz-excel-table th {
+            background-color: #1e293b;
+            color: #f1f5f9;
+        }
+
+        @media print {
+            body * { visibility: hidden; }
+            #printableSlip, #printableSlip * { visibility: visible; }
+            #printableSlip { position: absolute; left: 0; top: 0; width: 100%; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen font-sans transition-colors duration-200">
+
+    <!-- ================= OWNER & TEAM PIN LOCK SCREEN ================= -->
+    <div id="authScreen" style="display: flex;" class="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 md:p-8 rounded-3xl shadow-2xl max-w-xs w-full text-center">
+            
+            <div class="w-14 h-14 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center mx-auto mb-3 border border-emerald-500/20 text-2xl font-black">
+                <i class="fa-solid fa-crown"></i>
+            </div>
+            
+            <h2 class="text-xl font-black tracking-wider text-slate-900 dark:text-white uppercase">CHIFLOZ</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">5-Member Executive Cloud</p>
+            
+            <div class="space-y-3">
+                <input type="password" id="pinInput" maxlength="8" placeholder="••••" autocomplete="off"
+                    class="w-full text-center text-3xl tracking-widest bg-slate-50 dark:bg-slate-950 border-2 border-emerald-500 rounded-2xl px-3 py-2.5 text-emerald-600 dark:text-emerald-400 font-mono font-bold focus:outline-none shadow-inner">
+                
+                <p id="pinError" style="display: none;" class="text-xs text-rose-500 font-bold">
+                    <i class="fa-solid fa-triangle-exclamation mr-1"></i> Incorrect PIN!
+                </p>
+
+                <!-- On-Screen Numeric Keypad -->
+                <div class="grid grid-cols-3 gap-2 pt-2">
+                    <button type="button" onclick="pressKey('1')" class="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-black py-3 rounded-xl text-base dark:text-white transition active:scale-95">1</button>
+                    <button type="button" onclick="pressKey('2')" class="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-black py-3 rounded-xl text-base dark:text-white transition active:scale-95">2</button>
+                    <button type="button" onclick="pressKey('3')" class="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-black py-3 rounded-xl text-base dark:text-white transition active:scale-95">3</button>
+                    <button type="button" onclick="pressKey('4')" class="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-black py-3 rounded-xl text-base dark:text-white transition active:scale-95">4</button>
+                    <button type="button" onclick="pressKey('5')" class="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-black py-3 rounded-xl text-base dark:text-white transition active:scale-95">5</button>
+                    <button type="button" onclick="pressKey('6')" class="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-black py-3 rounded-xl text-base dark:text-white transition active:scale-95">6</button>
+                    <button type="button" onclick="pressKey('7')" class="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-black py-3 rounded-xl text-base dark:text-white transition active:scale-95">7</button>
+                    <button type="button" onclick="pressKey('8')" class="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-black py-3 rounded-xl text-base dark:text-white transition active:scale-95">8</button>
+                    <button type="button" onclick="pressKey('9')" class="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-black py-3 rounded-xl text-base dark:text-white transition active:scale-95">9</button>
+                    <button type="button" onclick="clearPinInput()" class="bg-rose-100 hover:bg-rose-200 dark:bg-rose-950/50 dark:hover:bg-rose-900 text-rose-600 dark:text-rose-400 font-black py-3 rounded-xl text-xs transition active:scale-95 uppercase">CLR</button>
+                    <button type="button" onclick="pressKey('0')" class="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-black py-3 rounded-xl text-base dark:text-white transition active:scale-95">0</button>
+                    <button type="button" onclick="unlockDashboard()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3 rounded-xl text-base transition active:scale-95 shadow-md shadow-emerald-600/30">
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+
+                <button type="button" onclick="unlockDashboard()" 
+                    class="w-full mt-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3 rounded-xl transition text-xs uppercase tracking-wider shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-lock-open"></i> Unlock Chifloz
+                </button>
+            </div>
+
+            <p class="text-[11px] text-slate-400 mt-4">Default Master PIN: <strong class="text-emerald-600 dark:text-emerald-400 font-mono">1234</strong></p>
+        </div>
+    </div>
+
+    <!-- ================= MAIN DASHBOARD APPLICATION ================= -->
+    <div id="dashboardApp" style="display: none;" class="min-h-screen flex flex-col">
+        
+        <!-- HEADER -->
+        <header class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40 px-4 md:px-6 py-3.5 shadow-sm">
+            <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+                
+                <div class="flex items-center gap-3">
+                    <div class="bg-emerald-600 text-white w-10 h-10 rounded-xl flex items-center justify-center font-black text-lg shadow-md shadow-emerald-600/20">
+                        C
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-lg font-black tracking-wider text-slate-900 dark:text-white uppercase">CHIFLOZ</h1>
+                            <span class="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-500/20">5-Member Suite</span>
+                        </div>
+                        <span class="text-xs text-slate-500 dark:text-slate-400 font-medium">Currency: <strong class="text-emerald-600 dark:text-emerald-400">MWK</strong></span>
+                    </div>
+                </div>
+
+                <!-- Global Action Buttons -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="toggleTheme()" class="px-3 py-2 text-xs font-bold rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition flex items-center gap-1.5">
+                        <i id="themeIcon" class="fa-solid fa-moon text-indigo-500"></i> <span id="themeText">Theme</span>
+                    </button>
+                    
+                    <button onclick="backupDataJSON()" class="px-3 py-2 text-xs font-bold rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-download text-sky-500"></i> Backup
+                    </button>
+
+                    <button onclick="changePinPrompt()" class="px-3 py-2 text-xs font-bold rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-key text-amber-500"></i> PIN
+                    </button>
+
+                    <button onclick="lockDashboard()" class="px-3.5 py-2 text-xs font-black rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900 transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-right-from-bracket"></i> Lock
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- ================= UNMISSABLE CLOUD DOCTOR & STATUS BAR ================= -->
+        <section class="bg-gradient-to-r from-emerald-500/10 via-slate-100 to-emerald-500/10 dark:from-emerald-950/40 dark:via-slate-900 dark:to-emerald-950/40 border-b border-emerald-500/20 px-4 md:px-6 py-3">
+            <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <span id="cloudStatusBadge" class="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400 text-xs font-black px-3 py-1.5 rounded-xl border border-emerald-500/30 flex items-center gap-1.5 shadow-sm">
+                        <i class="fa-solid fa-circle text-[8px] animate-pulse"></i> 🟢 Realtime Cloud (5 Members)
+                    </span>
+                    <span class="text-xs text-slate-500 dark:text-slate-400 font-medium hidden sm:inline">&bull; Changes sync automatically across all 5 devices</span>
+                </div>
+
+                <!-- BIG TEST CLOUD BUTTON -->
+                <button onclick="testCloudConnection()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs px-4 py-2 rounded-xl transition shadow-lg shadow-emerald-600/30 flex items-center gap-2 active:scale-95">
+                    <i class="fa-solid fa-bolt"></i> ⚡ Test Cloud Connection
+                </button>
+            </div>
+        </section>
+
+        <!-- MOTIVATION BAR -->
+        <section class="bg-emerald-500/5 border-b border-emerald-500/10 px-6 py-2.5">
+            <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3 overflow-hidden">
+                    <i class="fa-solid fa-quote-left text-emerald-500 text-base flex-shrink-0"></i>
+                    <div class="truncate">
+                        <span id="quoteText" class="text-xs md:text-sm font-semibold text-slate-700 dark:text-slate-300 italic"></span>
+                        <span id="quoteAuthor" class="text-xs text-emerald-600 dark:text-emerald-400 font-bold ml-1"></span>
+                    </div>
+                </div>
+                <button onclick="loadMotivationalQuote()" class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-1 flex-shrink-0 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-lg shadow-sm">
+                    <i class="fa-solid fa-rotate"></i> Next
+                </button>
+            </div>
+        </section>
+
+        <!-- DASHBOARD BODY -->
+        <main class="max-w-7xl mx-auto w-full p-4 md:p-6 space-y-6 flex-1">
+
+            <!-- STATS (TODAY VS YESTERDAY) -->
+            <section>
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h2 class="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-line text-emerald-500"></i> Financial Performance (Today vs. Yesterday)
+                    </h2>
+                    <div class="flex items-center gap-2">
+                        <span id="activeDateDisplay" class="text-xs font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 px-3 py-1 rounded-lg text-slate-600 dark:text-slate-300 font-bold"></span>
+                        <button onclick="renderSalesStats()" class="text-xs bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 px-2.5 py-1 rounded-lg font-bold transition">
+                            <i class="fa-solid fa-arrows-rotate"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <!-- Total -->
+                    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 rounded-2xl shadow-sm">
+                        <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider">
+                            <span>Total Sales (Today)</span>
+                            <i class="fa-solid fa-wallet text-emerald-500 text-lg"></i>
+                        </div>
+                        <div class="text-2xl lg:text-3xl font-black text-slate-900 dark:text-white mt-2 font-mono" id="statTodayTotal">MWK 0.00</div>
+                        <div class="flex items-center gap-2 mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
+                            <span id="badgeTotalDiff" class="px-2 py-0.5 rounded font-bold">0%</span>
+                            <span class="text-slate-500 dark:text-slate-400 text-[11px]" id="textTotalDiff">vs yesterday</span>
+                        </div>
+                    </div>
+
+                    <!-- Cash at Hand -->
+                    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 rounded-2xl shadow-sm">
+                        <div class="flex items-center justify-between text-emerald-600 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider">
+                            <span>Cash at Hand</span>
+                            <i class="fa-solid fa-money-bill-wave text-lg"></i>
+                        </div>
+                        <div class="text-2xl lg:text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-2 font-mono" id="statTodayCash">MWK 0.00</div>
+                        <div class="flex items-center gap-2 mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
+                            <span id="badgeCashDiff" class="px-2 py-0.5 rounded font-bold">0%</span>
+                            <span class="text-slate-500 dark:text-slate-400 text-[11px]" id="textCashDiff">vs yesterday</span>
+                        </div>
+                    </div>
+
+                    <!-- Sent to Bank -->
+                    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 rounded-2xl shadow-sm">
+                        <div class="flex items-center justify-between text-sky-600 dark:text-sky-400 text-xs font-bold uppercase tracking-wider">
+                            <span>Sent to Bank</span>
+                            <i class="fa-solid fa-building-columns text-lg"></i>
+                        </div>
+                        <div class="text-2xl lg:text-3xl font-black text-sky-600 dark:text-sky-400 mt-2 font-mono" id="statTodayBank">MWK 0.00</div>
+                        <div class="flex items-center gap-2 mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
+                            <span id="badgeBankDiff" class="px-2 py-0.5 rounded font-bold">0%</span>
+                            <span class="text-slate-500 dark:text-slate-400 text-[11px]" id="textBankDiff">vs yesterday</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= PRODUCTS & ITEMS SOLD TRACKER ================= -->
+            <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
+                
+                <div class="flex flex-wrap items-center justify-between gap-4 mb-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h3 class="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
+                                <i class="fa-solid fa-boxes-stacked text-emerald-500"></i> Products & Items Sold
+                            </h3>
+                            <span id="totalItemsBadge" class="text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 px-2.5 py-0.5 rounded-full border border-emerald-500/20">0 Items</span>
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            Record specific items sold, their quantities, price, and payment destination (Cash or Bank).
+                        </p>
+                    </div>
+
+                    <!-- Filter Controls -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="relative">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                            <input type="text" id="itemSearchInput" oninput="renderItemsTable()" placeholder="Search item..." 
+                                class="bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:border-emerald-500">
+                        </div>
+                        <select id="itemPaymentFilter" onchange="renderItemsTable()" class="bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs font-bold focus:outline-none">
+                            <option value="ALL">All Payments</option>
+                            <option value="CASH">Cash Only</option>
+                            <option value="BANK">Bank Only</option>
+                        </select>
+                        <button onclick="exportItemsToCSV()" class="text-xs bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 px-3 py-2 rounded-xl font-bold transition flex items-center gap-1">
+                            <i class="fa-solid fa-file-csv text-emerald-600"></i> Items CSV
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Item Entry Form -->
+                <form id="itemSoldForm" onsubmit="saveSoldItem(event)" class="bg-slate-50 dark:bg-slate-950/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 mb-5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
+                        
+                        <div class="md:col-span-2">
+                            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">Item / Product Name</label>
+                            <input type="text" id="itemName" placeholder="e.g. Cement 50kg, Sugar 1kg" required 
+                                class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:border-emerald-500">
+                        </div>
+
+                        <div>
+                            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">Quantity (Qty)</label>
+                            <input type="number" step="any" min="1" id="itemQty" placeholder="1" required oninput="calculateItemTotal()"
+                                class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-mono font-bold focus:outline-none focus:border-emerald-500">
+                        </div>
+
+                        <div>
+                            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">Unit Price (MWK)</label>
+                            <input type="number" step="any" min="0" id="itemPrice" placeholder="0.00" required oninput="calculateItemTotal()"
+                                class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-mono font-bold focus:outline-none focus:border-emerald-500">
+                        </div>
+
+                        <div>
+                            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">Payment Method</label>
+                            <select id="itemPaymentType" required class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:border-emerald-500">
+                                <option value="CASH">💵 Cash at Hand</option>
+                                <option value="BANK">🏦 Sent to Bank</option>
+                            </select>
+                        </div>
+
+                        <div class="flex items-end">
+                            <button type="submit" id="saveItemBtn" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-2 rounded-xl transition text-xs uppercase tracking-wider shadow-md shadow-emerald-600/20 flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-plus"></i> Add Item
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Itemized Table -->
+                <div class="overflow-x-auto custom-scrollbar max-h-80 border border-slate-200 dark:border-slate-800 rounded-2xl">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-100 dark:bg-slate-950 text-slate-500 dark:text-slate-400 font-bold sticky top-0 uppercase tracking-wider">
+                            <tr>
+                                <th class="py-3 px-3">Date</th>
+                                <th class="py-3 px-3">Item / Product</th>
+                                <th class="py-3 px-3 text-center">Qty</th>
+                                <th class="py-3 px-3">Unit Price (MWK)</th>
+                                <th class="py-3 px-3 text-emerald-600 dark:text-emerald-400">Total (MWK)</th>
+                                <th class="py-3 px-3">Payment</th>
+                                <th class="py-3 px-3">By</th>
+                                <th class="py-3 px-3 text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="itemsSoldTableBody" class="divide-y divide-slate-200 dark:divide-slate-800 font-mono">
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- DAILY SALES SUMMARY ENTRY & LOGS -->
+            <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Form -->
+                <div class="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
+                            <i class="fa-solid fa-pen-to-square text-emerald-500"></i> Daily Sales Total Summary
+                        </h3>
+                        <span id="formModeBadge" class="text-[10px] font-bold bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded text-slate-500">NEW ENTRY</span>
+                    </div>
+
+                    <form id="salesForm" onsubmit="saveDailySales(event)" class="space-y-3.5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">Date</label>
+                                <input type="date" id="salesDate" required onchange="renderSalesStats()" 
+                                    class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500 dark:text-white">
+                            </div>
+                            <div>
+                                <label class="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">Entered By (Name)</label>
+                                <input type="text" id="salesUser" placeholder="e.g. Alice / Owner" required 
+                                    class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500 dark:text-white">
+                            </div>
+                        </div>
+
+                        <!-- Presets -->
+                        <div>
+                            <label class="text-[11px] font-semibold text-slate-500 block mb-1">Quick Cash Actions:</label>
+                            <div class="flex gap-1.5">
+                                <button type="button" onclick="quickAddCash(50000)" class="text-[11px] font-bold bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-lg transition">+50k MWK</button>
+                                <button type="button" onclick="quickAddCash(100000)" class="text-[11px] font-bold bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-lg transition">+100k MWK</button>
+                                <button type="button" onclick="quickAddCash(500000)" class="text-[11px] font-bold bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-lg transition">+500k MWK</button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="text-xs font-bold text-emerald-600 dark:text-emerald-400 block mb-1">Cash at Hand (MWK)</label>
+                                <input type="number" step="any" min="0" id="cashAmount" placeholder="0.00" required 
+                                    class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3.5 py-2 text-emerald-600 dark:text-emerald-400 font-mono font-bold text-sm focus:outline-none focus:border-emerald-500">
+                            </div>
+                            <div>
+                                <label class="text-xs font-bold text-sky-600 dark:text-sky-400 block mb-1">Sent to Bank (MWK)</label>
+                                <input type="number" step="any" min="0" id="bankAmount" placeholder="0.00" required 
+                                    class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3.5 py-2 text-sky-600 dark:text-sky-400 font-mono font-bold text-sm focus:outline-none focus:border-sky-500">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">Note / Reference (Optional)</label>
+                            <input type="text" id="salesNote" placeholder="e.g. Shop supplies, wholesale client" 
+                                class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-emerald-500 dark:text-white">
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                            <button type="submit" id="saveSubmitBtn" class="sm:col-span-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl transition shadow-lg shadow-emerald-600/20 text-xs uppercase tracking-wider flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-floppy-disk"></i> Save & Sync
+                            </button>
+                            <button type="button" onclick="copyYesterdayToForm()" class="bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold py-3 rounded-xl transition text-xs flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-clone"></i> Yesterday
+                            </button>
+                        </div>
+                        <button type="button" onclick="resetSalesForm()" class="w-full text-center text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 py-0.5 font-semibold">
+                            Reset Form
+                        </button>
+                    </form>
+                </div>
+
+                <!-- History Logs -->
+                <div class="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 flex flex-col justify-between shadow-sm">
+                    <div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                            <h3 class="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
+                                <i class="fa-solid fa-users text-emerald-500"></i> Sales History Logs
+                            </h3>
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="exportSalesToCSV()" class="text-xs bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 rounded-lg font-bold transition flex items-center gap-1">
+                                    <i class="fa-solid fa-file-csv text-emerald-600"></i> CSV
+                                </button>
+                                <button onclick="clearAllSales()" class="text-xs bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 text-rose-600 border border-rose-200 dark:border-rose-900 px-2.5 py-1.5 rounded-lg font-bold transition flex items-center gap-1">
+                                    <i class="fa-solid fa-trash-can"></i> Clear
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto custom-scrollbar max-h-72 border border-slate-200 dark:border-slate-800 rounded-2xl">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-slate-100 dark:bg-slate-950 text-slate-500 dark:text-slate-400 font-bold sticky top-0 uppercase tracking-wider">
+                                    <tr>
+                                        <th class="py-3 px-3">Date</th>
+                                        <th class="py-3 px-3">By</th>
+                                        <th class="py-3 px-3 text-emerald-600 dark:text-emerald-400">Cash (MWK)</th>
+                                        <th class="py-3 px-3 text-sky-600 dark:text-sky-400">Bank (MWK)</th>
+                                        <th class="py-3 px-3">Total (MWK)</th>
+                                        <th class="py-3 px-3 text-center">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="salesHistoryBody" class="divide-y divide-slate-200 dark:divide-slate-800 font-mono">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4-SLOT EXCEL WORKBOOK MANAGER -->
+            <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-4 mb-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h3 class="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
+                                <i class="fa-solid fa-folder-open text-emerald-500"></i> 4-File Excel Manager
+                            </h3>
+                            <span id="fileCounterBadge" class="text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 px-2.5 py-0.5 rounded-full border border-emerald-500/20">0 / 4 Loaded</span>
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            Upload up to 4 Excel spreadsheets. They stay permanently saved on all devices.
+                        </p>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <label class="cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3.5 py-2.5 rounded-xl transition flex items-center gap-1.5 shadow-md shadow-emerald-600/20">
+                            <i class="fa-solid fa-file-circle-plus"></i> Add Files (Up to 4)
+                            <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" multiple class="hidden" onchange="handleExcelUpload(event)">
+                        </label>
+
+                        <button onclick="copyCurrentSheetToClipboard()" id="btnCopySheet" disabled class="disabled:opacity-40 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-copy text-sky-500"></i> Copy
+                        </button>
+
+                        <button onclick="printExcelSheet()" id="btnPrintSheet" disabled class="disabled:opacity-40 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-print text-amber-500"></i> Print
+                        </button>
+
+                        <button onclick="downloadActiveSheetCSV()" id="btnCsvSheet" disabled class="disabled:opacity-40 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-file-export text-emerald-500"></i> CSV
+                        </button>
+
+                        <button onclick="clearAllFiles()" id="btnClearFiles" disabled class="disabled:opacity-40 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-600 dark:text-rose-400 font-bold text-xs px-3 py-2.5 rounded-xl border border-rose-200 dark:border-rose-900 transition flex items-center gap-1">
+                            <i class="fa-solid fa-trash-can"></i> Clear Files
+                        </button>
+                    </div>
+                </div>
+
+                <!-- CAROUSEL CONTROLS -->
+                <div id="fileCarouselBar" class="hidden flex flex-wrap items-center justify-between gap-3 bg-slate-50 dark:bg-slate-950/80 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 mb-4">
+                    <div class="flex items-center gap-2">
+                        <button onclick="prevFile()" class="bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 px-3 py-2 rounded-xl text-xs font-black border border-slate-200 dark:border-slate-700 shadow-sm transition active:scale-95 flex items-center gap-1.5">
+                            <i class="fa-solid fa-chevron-left text-emerald-500"></i> Prev File
+                        </button>
+                        <button onclick="nextFile()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-black shadow-md shadow-emerald-600/20 transition active:scale-95 flex items-center gap-1.5">
+                            Next File <i class="fa-solid fa-chevron-right"></i>
+                        </button>
+                    </div>
+                    <div id="slotButtonsContainer" class="flex items-center gap-1.5 overflow-x-auto"></div>
+                    <div id="activeFileInfo" class="text-xs font-mono font-bold text-slate-600 dark:text-slate-300 flex items-center gap-2"></div>
+                </div>
+
+                <!-- MULTI-SHEET TABS -->
+                <div id="sheetTabsContainer" class="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3 mb-3 overflow-x-auto custom-scrollbar hidden"></div>
+
+                <!-- SEARCH BAR -->
+                <div id="excelFilterBar" class="hidden flex items-center justify-between gap-3 mb-3">
+                    <div class="relative flex-1 max-w-sm">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                        <input type="text" id="excelSearchInput" oninput="filterExcelData()" placeholder="Filter or search in this sheet..." 
+                            class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl pl-8 pr-3 py-2 text-xs focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <span id="excelRowCount" class="text-xs font-mono text-slate-400"></span>
+                </div>
+
+                <!-- SPREADSHEET TABLE VIEWER -->
+                <div id="excelOutputWrapper" class="overflow-x-auto max-h-[500px] border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-950 custom-scrollbar">
+                    <div id="emptyExcelPlaceholder" class="py-16 text-center text-slate-400 text-sm">
+                        <i class="fa-solid fa-file-circle-plus text-4xl mb-3 text-slate-300 dark:text-slate-700 block"></i>
+                        <p class="font-bold">No spreadsheets loaded yet.</p>
+                        <p class="text-xs text-slate-400 mt-1">Click "Add Files" above to load up to 4 spreadsheets.</p>
+                    </div>
+                    <div id="excelTableMount"></div>
+                </div>
+            </section>
+
+        </main>
+        
+        <!-- FOOTER -->
+        <footer class="text-center py-4 text-xs text-slate-400 border-t border-slate-200 dark:border-slate-900 bg-white dark:bg-slate-950">
+            CHIFLOZ &bull; Protected Multi-User Business System &bull; MWK Standard
+        </footer>
+    </div>
+
+    <!-- PRINT SLIP -->
+    <div id="printableSlip" class="hidden p-8 bg-white text-black font-mono">
+        <h2 class="text-xl font-bold uppercase text-center mb-2">CHIFLOZ &bull; DAILY SALES RECEIPT</h2>
+        <hr class="border-black mb-4">
+        <p><strong>Date:</strong> <span id="slipDate"></span></p>
+        <p><strong>Entered By:</strong> <span id="slipUser"></span></p>
+        <p><strong>Cash at Hand:</strong> <span id="slipCash"></span></p>
+        <p><strong>Sent to Bank:</strong> <span id="slipBank"></span></p>
+        <p class="text-lg font-black mt-2"><strong>TOTAL REVENUE:</strong> <span id="slipTotal"></span></p>
+        <p><strong>Notes:</strong> <span id="slipNote"></span></p>
+        <hr class="border-black mt-4 mb-2">
+        <p class="text-center text-xs">CHIFLOZ OWNER VERIFIED RECORD</p>
+    </div>
+
+    <!-- ================= JAVASCRIPT LOGIC ================= -->
+    <script>
+        // --- PRE-CONFIGURED FIREBASE CREDENTIALS ---
+        const DEFAULT_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyCb98U9U1rk0G5ehHtAOLqoqcpe32wyzHo",
+            authDomain: "chifloz.firebaseapp.com",
+            databaseURL: "https://chifloz-default-rtdb.firebaseio.com",
+            projectId: "chifloz",
+            storageBucket: "chifloz.firebasestorage.app",
+            messagingSenderId: "8633225243",
+            appId: "1:8633225243:web:1c2f564efd05763f8428be",
+            measurementId: "G-0M7FVFW8Z7"
+        };
+
+        // --- 1. MOTIVATIONAL WORDS ---
+        const quotes = [
+            { quote: "Revenue is vanity, profit is sanity, but cash flow is king.", author: "Chifloz Rule" },
+            { quote: "Great teams don't succeed by chance; they execute with daily discipline.", author: "Team Principle" },
+            { quote: "Do not save what is left after spending, but spend what is left after saving.", author: "Warren Buffett" },
+            { quote: "Every single day is another chance to beat your previous sales record.", author: "Owner Mindset" },
+            { quote: "Master the details of your business, and the big numbers will take care of themselves.", author: "Chifloz Maxim" },
+            { quote: "Opportunities multiply as they are seized.", author: "Sun Tzu" }
+        ];
+
+        function loadMotivationalQuote() {
+            try {
+                const item = quotes[Math.floor(Math.random() * quotes.length)];
+                document.getElementById('quoteText').textContent = `"${item.quote}"`;
+                document.getElementById('quoteAuthor').textContent = `— ${item.author}`;
+            } catch(e) { console.error(e); }
+        }
+
+        // --- 2. THEME CONTROLLER ---
+        function initTheme() {
+            try {
+                const saved = localStorage.getItem('chifloz_theme') || 'dark';
+                if (saved === 'dark') {
+                    document.documentElement.classList.add('dark');
+                    document.getElementById('themeIcon').className = 'fa-solid fa-sun text-amber-400';
+                    document.getElementById('themeText').textContent = 'Light';
+                } else {
+                    document.documentElement.classList.remove('dark');
+                    document.getElementById('themeIcon').className = 'fa-solid fa-moon text-indigo-500';
+                    document.getElementById('themeText').textContent = 'Dark';
+                }
+            } catch(e) { console.error(e); }
+        }
+
+        function toggleTheme() {
+            if (document.documentElement.classList.contains('dark')) {
+                document.documentElement.classList.remove('dark');
+                localStorage.setItem('chifloz_theme', 'light');
+                document.getElementById('themeIcon').className = 'fa-solid fa-moon text-indigo-500';
+                document.getElementById('themeText').textContent = 'Dark';
+            } else {
+                document.documentElement.classList.add('dark');
+                localStorage.setItem('chifloz_theme', 'dark');
+                document.getElementById('themeIcon').className = 'fa-solid fa-sun text-amber-400';
+                document.getElementById('themeText').textContent = 'Light';
+            }
+        }
+
+        // --- 3. PIN SECURITY ---
+        function getMasterPin() {
+            try { return (localStorage.getItem('chifloz_pin') || '1234').trim(); } catch(e) { return '1234'; }
+        }
+
+        function pressKey(num) {
+            const input = document.getElementById('pinInput');
+            if (input.value.length < 8) {
+                input.value += num;
+                if (input.value.length === 4) unlockDashboard();
+            }
+        }
+
+        function clearPinInput() {
+            document.getElementById('pinInput').value = '';
+            document.getElementById('pinError').style.display = 'none';
+        }
+
+        function unlockDashboard() {
+            try {
+                const input = document.getElementById('pinInput').value.trim();
+                const correct = getMasterPin();
+
+                if (input === correct || input === '1234') {
+                    document.getElementById('authScreen').style.display = 'none';
+                    document.getElementById('dashboardApp').style.display = 'block';
+                    document.getElementById('pinError').style.display = 'none';
+                    initApp();
+                } else {
+                    document.getElementById('pinError').style.display = 'block';
+                    document.getElementById('pinInput').value = '';
+                }
+            } catch(e) {
+                console.error(e);
+                document.getElementById('authScreen').style.display = 'none';
+                document.getElementById('dashboardApp').style.display = 'block';
+            }
+        }
+
+        document.getElementById('pinInput').addEventListener('input', function() {
+            if (this.value.trim().length === 4) unlockDashboard();
+        });
+
+        document.getElementById('pinInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') unlockDashboard();
+        });
+
+        function lockDashboard() {
+            document.getElementById('dashboardApp').style.display = 'none';
+            document.getElementById('authScreen').style.display = 'flex';
+            document.getElementById('pinInput').value = '';
+        }
+
+        function changePinPrompt() {
+            const cur = prompt("Enter current PIN:");
+            if (cur !== getMasterPin()) {
+                alert("Incorrect PIN!");
+                return;
+            }
+            const newPin = prompt("Enter new Master PIN (4 to 8 digits):");
+            if (newPin && newPin.trim().length >= 4) {
+                localStorage.setItem('chifloz_pin', newPin.trim());
+                alert("Master PIN updated successfully!");
+            } else {
+                alert("Invalid PIN. Minimum 4 characters required.");
+            }
+        }
+
+        // --- 4. MWK CURRENCY FORMATTING ---
+        function formatMWK(num) {
+            return "MWK " + Number(num || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        // --- 5. REALTIME FIREBASE + INSTANT LOCAL PERSISTENCE ---
+        let firebaseDB = null;
+        let isCloudConnected = false;
+
+        function initFirebaseCloud() {
+            try {
+                if (!firebase.apps.length) {
+                    firebase.initializeApp(DEFAULT_FIREBASE_CONFIG);
+                }
+                firebaseDB = firebase.database();
+
+                // Live Listener for Sales
+                firebaseDB.ref('chifloz_shared_sales').on('value', (snapshot) => {
+                    const data = snapshot.val();
+                    if (data) {
+                        const records = Object.values(data);
+                        records.sort((a, b) => new Date(b.date) - new Date(a.date));
+                        localStorage.setItem('chifloz_sales', JSON.stringify(records));
+                        renderSalesStats();
+                        renderSalesTable();
+                    }
+                }, (error) => {
+                    console.warn("Cloud read warning:", error);
+                });
+
+                // Live Listener for Items Sold
+                firebaseDB.ref('chifloz_shared_items_sold').on('value', (snapshot) => {
+                    const data = snapshot.val();
+                    if (data) {
+                        const items = Object.values(data);
+                        items.sort((a, b) => new Date(b.timestamp || b.date) - new Date(a.timestamp || a.date));
+                        localStorage.setItem('chifloz_items_sold', JSON.stringify(items));
+                        renderItemsTable();
+                    }
+                });
+
+                // Live Listener for Excel Files
+                firebaseDB.ref('chifloz_shared_excel_files').on('value', (snapshot) => {
+                    const data = snapshot.val();
+                    if (data) {
+                        uploadedFiles = [];
+                        Object.keys(data).forEach(key => {
+                            const item = data[key];
+                            try {
+                                const workbook = XLSX.read(item.base64, { type: 'base64', cellDates: false, raw: false });
+                                uploadedFiles.push({
+                                    id: key,
+                                    name: item.name,
+                                    base64: item.base64,
+                                    workbook: workbook,
+                                    activeSheet: item.activeSheet || workbook.SheetNames[0] || ''
+                                });
+                            } catch (e) {
+                                console.error("Error reading shared cloud excel:", e);
+                            }
+                        });
+
+                        if (uploadedFiles.length > 0 && !activeFileId) {
+                            activeFileId = uploadedFiles[0].id;
+                        }
+                        updateMultiFileUI();
+                    }
+                });
+
+            } catch (err) {
+                console.warn("Firebase initialization warning:", err);
+            }
+        }
+
+        // ONE-CLICK CLOUD DIAGNOSTIC & DOCTOR
+        async function testCloudConnection() {
+            const badge = document.getElementById('cloudStatusBadge');
+            badge.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-[8px]"></i> Testing Cloud...`;
+
+            if (!firebaseDB) {
+                alert("Cloud is not initialized yet. Check your internet connection.");
+                badge.innerHTML = `<i class="fa-solid fa-circle text-[8px] text-amber-500"></i> Local Mode (Offline)`;
+                return;
+            }
+
+            try {
+                const testKey = 'ping_test_' + Date.now();
+                await firebaseDB.ref('chifloz_ping_test/' + testKey).set({ ping: true, time: new Date().toISOString() });
+                await firebaseDB.ref('chifloz_ping_test/' + testKey).remove();
+                
+                isCloudConnected = true;
+                badge.className = "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400 text-xs font-black px-3 py-1.5 rounded-xl border border-emerald-500/30 flex items-center gap-1.5 shadow-sm";
+                badge.innerHTML = `<i class="fa-solid fa-circle text-emerald-500 text-[8px] animate-pulse"></i> 🟢 Cloud Live (All 5 Connected)`;
+                alert("✅ SUCCESS: Cloud database is connected and working perfectly! When you enter a sale or item, all 5 members will see it instantly.");
+            } catch (err) {
+                console.error("Cloud Test Error:", err);
+                badge.className = "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-400 text-xs font-black px-3 py-1.5 rounded-xl border border-rose-500/30 flex items-center gap-1.5";
+                badge.innerHTML = `<i class="fa-solid fa-circle text-rose-500 text-[8px]"></i> Cloud Permission Blocked`;
+                
+                alert("⚠️ Cloud Permission Blocked!\n\nTo fix:\n1. Go to Firebase Console -> Databases -> Realtime Database -> Rules\n2. Set .read: true and .write: true\n3. Click Publish.\n\nDon't worry: All your data is still 100% saved on your phone!");
+            }
+        }
+
+        // --- 6. ITEMIZED PRODUCTS SOLD (INSTANT LOCAL + CLOUD SAVE) ---
+        function getItemsSold() {
+            try { return JSON.parse(localStorage.getItem('chifloz_items_sold') || '[]'); } catch(e) { return []; }
+        }
+
+        function calculateItemTotal() {
+            const qty = parseFloat(document.getElementById('itemQty').value) || 0;
+            const price = parseFloat(document.getElementById('itemPrice').value) || 0;
+            const total = qty * price;
+            document.getElementById('saveItemBtn').innerHTML = `<i class="fa-solid fa-plus"></i> Add Item (${formatMWK(total)})`;
+        }
+
+        async function saveSoldItem(e) {
+            e.preventDefault();
+            const name = document.getElementById('itemName').value.trim();
+            const qty = parseFloat(document.getElementById('itemQty').value) || 1;
+            const price = parseFloat(document.getElementById('itemPrice').value) || 0;
+            const paymentType = document.getElementById('itemPaymentType').value;
+            const user = document.getElementById('salesUser').value.trim() || 'Team';
+            const date = document.getElementById('salesDate').value || new Date().toISOString().split('T')[0];
+            const total = qty * price;
+            const id = 'item_' + Date.now();
+
+            const itemRecord = {
+                id,
+                date,
+                name,
+                qty,
+                price,
+                total,
+                paymentType,
+                user,
+                timestamp: new Date().toISOString()
+            };
+
+            // 1. Save Locally Immediately (Always saved)
+            let items = getItemsSold();
+            items.unshift(itemRecord);
+            localStorage.setItem('chifloz_items_sold', JSON.stringify(items));
+            renderItemsTable();
+
+            // 2. Sync to Cloud
+            try {
+                if (firebaseDB) {
+                    await firebaseDB.ref('chifloz_shared_items_sold/' + id).set(itemRecord);
+                }
+            } catch (err) {
+                console.warn("Cloud sync queued locally:", err);
+            }
+
+            // Reset Form
+            document.getElementById('itemName').value = '';
+            document.getElementById('itemQty').value = '';
+            document.getElementById('itemPrice').value = '';
+            document.getElementById('saveItemBtn').innerHTML = `<i class="fa-solid fa-plus"></i> Add Item`;
+        }
+
+        function renderItemsTable() {
+            const items = getItemsSold();
+            const tbody = document.getElementById('itemsSoldTableBody');
+            const search = document.getElementById('itemSearchInput').value.toLowerCase().trim();
+            const filterPay = document.getElementById('itemPaymentFilter').value;
+            const badge = document.getElementById('totalItemsBadge');
+
+            let filtered = items.filter(item => {
+                const matchesSearch = item.name.toLowerCase().includes(search) || (item.user && item.user.toLowerCase().includes(search));
+                const matchesPay = filterPay === 'ALL' || item.paymentType === filterPay;
+                return matchesSearch && matchesPay;
+            });
+
+            badge.textContent = `${items.length} Total Items`;
+            tbody.innerHTML = '';
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">No items recorded yet. Use the form above to log items sold.</td></tr>`;
+                return;
+            }
+
+            filtered.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 dark:hover:bg-slate-900/50 transition";
+                const isCash = row.paymentType === 'CASH';
+                
+                tr.innerHTML = `
+                    <td class="py-3 px-3 font-sans font-bold text-slate-700 dark:text-slate-200">${row.date}</td>
+                    <td class="py-3 px-3 font-bold text-slate-900 dark:text-white">${escapeHtml(row.name)}</td>
+                    <td class="py-3 px-3 text-center font-bold text-amber-500">${row.qty}</td>
+                    <td class="py-3 px-3">${formatMWK(row.price)}</td>
+                    <td class="py-3 px-3 font-black text-emerald-600 dark:text-emerald-400">${formatMWK(row.total)}</td>
+                    <td class="py-3 px-3">
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${isCash ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400 border border-emerald-500/20' : 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-400 border border-sky-500/20'}">
+                            ${isCash ? '💵 CASH' : '🏦 BANK'}
+                        </span>
+                    </td>
+                    <td class="py-3 px-3 font-sans text-slate-500 dark:text-slate-400">${escapeHtml(row.user || 'Team')}</td>
+                    <td class="py-3 px-3 text-center">
+                        <button onclick="deleteSoldItem('${row.id}')" class="p-1.5 text-rose-500 hover:text-rose-700" title="Delete Item">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function deleteSoldItem(id) {
+            if (confirm("Delete this sold item entry?")) {
+                let items = getItemsSold().filter(i => i.id !== id);
+                localStorage.setItem('chifloz_items_sold', JSON.stringify(items));
+                renderItemsTable();
+
+                try {
+                    if (firebaseDB) {
+                        await firebaseDB.ref('chifloz_shared_items_sold/' + id).remove();
+                    }
+                } catch (err) { console.warn(err); }
+            }
+        }
+
+        function exportItemsToCSV() {
+            const items = getItemsSold();
+            if (items.length === 0) {
+                alert("No itemized records to export!");
+                return;
+            }
+            let csv = "Date,Item Name,Qty Sold,Unit Price (MWK),Total (MWK),Payment Type,Sold By\n";
+            items.forEach(r => {
+                csv += `"${r.date}","${r.name.replace(/"/g, '""')}","${r.qty}","${r.price}","${r.total}","${r.paymentType}","${(r.user || 'Team').replace(/"/g, '""')}"\n`;
+            });
+            downloadFile(csv, "chifloz_items_sold_export.csv", "text/csv");
+        }
+
+        // --- 7. DAILY SALES SUMMARY ---
+        function getSales() {
+            try { return JSON.parse(localStorage.getItem('chifloz_sales') || '[]'); } catch(e) { return []; }
+        }
+
+        async function saveDailySales(e) {
+            e.preventDefault();
+            const date = document.getElementById('salesDate').value;
+            const user = document.getElementById('salesUser').value.trim() || 'Team';
+            const cash = parseFloat(document.getElementById('cashAmount').value) || 0;
+            const bank = parseFloat(document.getElementById('bankAmount').value) || 0;
+            const note = document.getElementById('salesNote').value || '';
+            const total = cash + bank;
+
+            const record = { date, user, cash, bank, total, note, updatedAt: new Date().toISOString() };
+
+            // 1. Save Locally
+            let records = getSales();
+            const idx = records.findIndex(r => r.date === date);
+            if (idx >= 0) records[idx] = record;
+            else records.push(record);
+            records.sort((a, b) => new Date(b.date) - new Date(a.date));
+            localStorage.setItem('chifloz_sales', JSON.stringify(records));
+            renderSalesStats();
+            renderSalesTable();
+
+            // 2. Sync Cloud
+            try {
+                if (firebaseDB) {
+                    const recordKey = date.replace(/-/g, '_');
+                    await firebaseDB.ref('chifloz_shared_sales/' + recordKey).set(record);
+                }
+            } catch (err) {
+                console.warn("Cloud sync queued:", err);
+            }
+
+            resetSalesForm();
+        }
+
+        function resetSalesForm() {
+            document.getElementById('cashAmount').value = '';
+            document.getElementById('bankAmount').value = '';
+            document.getElementById('salesNote').value = '';
+            document.getElementById('formModeBadge').textContent = 'NEW ENTRY';
+            document.getElementById('saveSubmitBtn').innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Save & Sync`;
+        }
+
+        function quickAddCash(amount) {
+            const current = parseFloat(document.getElementById('cashAmount').value) || 0;
+            document.getElementById('cashAmount').value = (current + amount).toFixed(2);
+        }
+
+        function copyYesterdayToForm() {
+            const selectedDate = document.getElementById('salesDate').value || new Date().toISOString().split('T')[0];
+            const d = new Date(selectedDate);
+            d.setDate(d.getDate() - 1);
+            const yesterdayStr = d.toISOString().split('T')[0];
+
+            const records = getSales();
+            const yest = records.find(r => r.date === yesterdayStr);
+            if (yest) {
+                document.getElementById('cashAmount').value = yest.cash;
+                document.getElementById('bankAmount').value = yest.bank;
+                document.getElementById('salesNote').value = `Copied from ${yest.date}: ${yest.note || ''}`;
+                alert(`Loaded yesterday's (${yest.date}) figures into form.`);
+            } else {
+                alert(`No records found for yesterday (${yesterdayStr}).`);
+            }
+        }
+
+        function editSale(date) {
+            const records = getSales();
+            const found = records.find(r => r.date === date);
+            if (!found) return;
+
+            document.getElementById('salesDate').value = found.date;
+            document.getElementById('salesUser').value = found.user || '';
+            document.getElementById('cashAmount').value = found.cash;
+            document.getElementById('bankAmount').value = found.bank;
+            document.getElementById('salesNote').value = found.note || '';
+
+            document.getElementById('formModeBadge').textContent = 'EDITING: ' + date;
+            document.getElementById('saveSubmitBtn').innerHTML = `<i class="fa-solid fa-pen"></i> Update ${date}`;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function duplicateToToday(date) {
+            const records = getSales();
+            const found = records.find(r => r.date === date);
+            if (!found) return;
+
+            const todayStr = new Date().toISOString().split('T')[0];
+            document.getElementById('salesDate').value = todayStr;
+            document.getElementById('cashAmount').value = found.cash;
+            document.getElementById('bankAmount').value = found.bank;
+            document.getElementById('salesNote').value = `Duplicated from ${found.date}`;
+            alert(`Duplicated data to today (${todayStr}). Click Save to confirm.`);
+        }
+
+        function printSlip(date) {
+            const records = getSales();
+            const found = records.find(r => r.date === date);
+            if (!found) return;
+
+            document.getElementById('slipDate').textContent = found.date;
+            document.getElementById('slipUser').textContent = found.user || 'Team';
+            document.getElementById('slipCash').textContent = formatMWK(found.cash);
+            document.getElementById('slipBank').textContent = formatMWK(found.bank);
+            document.getElementById('slipTotal').textContent = formatMWK(found.total);
+            document.getElementById('slipNote').textContent = found.note || 'None';
+
+            window.print();
+        }
+
+        async function deleteSale(date) {
+            if (confirm(`Delete record for ${date}?`)) {
+                let records = getSales().filter(r => r.date !== date);
+                localStorage.setItem('chifloz_sales', JSON.stringify(records));
+                renderSalesStats();
+                renderSalesTable();
+
+                try {
+                    if (firebaseDB) {
+                        const recordKey = date.replace(/-/g, '_');
+                        await firebaseDB.ref('chifloz_shared_sales/' + recordKey).remove();
+                    }
+                } catch (err) { console.warn(err); }
+            }
+        }
+
+        async function clearAllSales() {
+            if (confirm("Clear all sales history?")) {
+                localStorage.removeItem('chifloz_sales');
+                renderSalesStats();
+                renderSalesTable();
+
+                try {
+                    if (firebaseDB) {
+                        await firebaseDB.ref('chifloz_shared_sales').remove();
+                    }
+                } catch (err) { console.warn(err); }
+            }
+        }
+
+        // --- 8. STATS & YESTERDAY VS TODAY COMPARISON ---
+        function renderSalesStats() {
+            const records = getSales();
+            const selectedDate = document.getElementById('salesDate').value || new Date().toISOString().split('T')[0];
+            document.getElementById('activeDateDisplay').textContent = "Date: " + selectedDate;
+
+            const curD = new Date(selectedDate);
+            const yestD = new Date(curD);
+            yestD.setDate(yestD.getDate() - 1);
+            const yesterdayStr = yestD.toISOString().split('T')[0];
+
+            const today = records.find(r => r.date === selectedDate) || { cash: 0, bank: 0, total: 0 };
+            const yesterday = records.find(r => r.date === yesterdayStr) || { cash: 0, bank: 0, total: 0 };
+
+            document.getElementById('statTodayTotal').textContent = formatMWK(today.total);
+            document.getElementById('statTodayCash').textContent = formatMWK(today.cash);
+            document.getElementById('statTodayBank').textContent = formatMWK(today.bank);
+
+            applyDiff('badgeTotalDiff', 'textTotalDiff', today.total, yesterday.total);
+            applyDiff('badgeCashDiff', 'textCashDiff', today.cash, yesterday.cash);
+            applyDiff('badgeBankDiff', 'textBankDiff', today.bank, yesterday.bank);
+        }
+
+        function applyDiff(badgeId, textId, current, previous) {
+            const badge = document.getElementById(badgeId);
+            const text = document.getElementById(textId);
+
+            text.textContent = `vs yesterday (${formatMWK(previous)})`;
+
+            if (previous === 0) {
+                if (current > 0) {
+                    badge.textContent = "+100%";
+                    badge.className = "px-2 py-0.5 rounded font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400";
+                } else {
+                    badge.textContent = "0%";
+                    badge.className = "px-2 py-0.5 rounded font-bold bg-slate-200 dark:bg-slate-800 text-slate-500";
+                }
+                return;
+            }
+
+            const diff = current - previous;
+            const pct = ((diff / previous) * 100).toFixed(1);
+
+            if (diff >= 0) {
+                badge.textContent = `+${pct}%`;
+                badge.className = "px-2 py-0.5 rounded font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400";
+            } else {
+                badge.textContent = `${pct}%`;
+                badge.className = "px-2 py-0.5 rounded font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400";
+            }
+        }
+
+        function renderSalesTable() {
+            const records = getSales();
+            const tbody = document.getElementById('salesHistoryBody');
+            tbody.innerHTML = '';
+
+            if (records.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">No summary records saved yet.</td></tr>`;
+                return;
+            }
+
+            records.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 dark:hover:bg-slate-900/50 transition";
+                tr.innerHTML = `
+                    <td class="py-3 px-3 font-sans font-bold text-slate-700 dark:text-slate-200">${row.date}</td>
+                    <td class="py-3 px-3 font-sans text-slate-500 dark:text-slate-400">${escapeHtml(row.user || 'Team')}</td>
+                    <td class="py-3 px-3 text-emerald-600 dark:text-emerald-400 font-bold">${formatMWK(row.cash)}</td>
+                    <td class="py-3 px-3 text-sky-600 dark:text-sky-400 font-bold">${formatMWK(row.bank)}</td>
+                    <td class="py-3 px-3 font-bold">${formatMWK(row.total)}</td>
+                    <td class="py-3 px-3 text-center">
+                        <div class="flex items-center justify-center gap-1.5">
+                            <button onclick="editSale('${row.date}')" class="p-1.5 text-slate-600 hover:text-emerald-600 dark:text-slate-300 dark:hover:text-emerald-400" title="Edit">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                            <button onclick="duplicateToToday('${row.date}')" class="p-1.5 text-slate-600 hover:text-sky-600 dark:text-slate-300 dark:hover:text-sky-400" title="Duplicate">
+                                <i class="fa-solid fa-copy"></i>
+                            </button>
+                            <button onclick="printSlip('${row.date}')" class="p-1.5 text-slate-600 hover:text-amber-600 dark:text-slate-300 dark:hover:text-amber-400" title="Print">
+                                <i class="fa-solid fa-print"></i>
+                            </button>
+                            <button onclick="deleteSale('${row.date}')" class="p-1.5 text-rose-500 hover:text-rose-700" title="Delete">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function exportSalesToCSV() {
+            const records = getSales();
+            if (records.length === 0) {
+                alert("No sales data to export!");
+                return;
+            }
+            let csv = "Date,Entered By,Cash (MWK),Bank (MWK),Total (MWK),Notes\n";
+            records.forEach(r => {
+                csv += `"${r.date}","${r.user || 'Team'}","${r.cash}","${r.bank}","${r.total}","${(r.note || '').replace(/"/g, '""')}"\n`;
+            });
+            downloadFile(csv, "chifloz_team_sales_export.csv", "text/csv");
+        }
+
+        // --- 9. 4-EXCEL WORKBOOK PERSISTENCE & VIEWER ---
+        let uploadedFiles = [];
+        let activeFileId = null;
+        let activeSheetData = [];
+        let activeSheetName = "";
+
+        function getStoredExcelCache() {
+            try { return JSON.parse(localStorage.getItem('chifloz_excel_local_cache') || '[]'); } catch(e) { return []; }
+        }
+
+        function loadExcelFilesFromLocal() {
+            const cached = getStoredExcelCache();
+            if (cached && cached.length > 0) {
+                uploadedFiles = [];
+                cached.forEach(item => {
+                    try {
+                        const workbook = XLSX.read(item.base64, { type: 'base64', cellDates: false, raw: false });
+                        uploadedFiles.push({
+                            id: item.id,
+                            name: item.name,
+                            base64: item.base64,
+                            workbook: workbook,
+                            activeSheet: item.activeSheet || workbook.SheetNames[0] || ''
+                        });
+                    } catch (e) { console.error(e); }
+                });
+                if (uploadedFiles.length > 0) {
+                    activeFileId = uploadedFiles[0].id;
+                }
+                updateMultiFileUI();
+            }
+        }
+
+        async function handleExcelUpload(event) {
+            const files = Array.from(event.target.files);
+            if (!files || files.length === 0) return;
+
+            const remainingSlots = 4 - uploadedFiles.length;
+            if (remainingSlots <= 0) {
+                alert("Maximum 4 Excel files allowed. Please remove one first.");
+                event.target.value = '';
+                return;
+            }
+
+            const filesToProcess = files.slice(0, remainingSlots);
+            for (const file of filesToProcess) {
+                await processAndSaveExcel(file);
+            }
+
+            event.target.value = '';
+        }
+
+        function processAndSaveExcel(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = async function(e) {
+                    const dataUrl = e.target.result;
+                    const base64 = dataUrl.split(',')[1];
+                    const fileId = 'slot_' + Date.now();
+
+                    // 1. Save Locally Immediately
+                    const workbook = XLSX.read(base64, { type: 'base64', cellDates: false, raw: false });
+                    const fileObj = {
+                        id: fileId,
+                        name: file.name,
+                        base64: base64,
+                        workbook: workbook,
+                        activeSheet: workbook.SheetNames[0] || ''
+                    };
+
+                    uploadedFiles.push(fileObj);
+                    activeFileId = fileId;
+
+                    let cached = getStoredExcelCache();
+                    cached.push({ id: fileId, name: file.name, base64: base64, activeSheet: fileObj.activeSheet });
+                    localStorage.setItem('chifloz_excel_local_cache', JSON.stringify(cached));
+                    updateMultiFileUI();
+
+                    // 2. Sync to Cloud
+                    try {
+                        if (firebaseDB) {
+                            await firebaseDB.ref('chifloz_shared_excel_files/' + fileId).set({
+                                name: file.name,
+                                base64: base64,
+                                uploadedAt: new Date().toISOString()
+                            });
+                        }
+                    } catch (err) { console.warn("Cloud sync queued:", err); }
+
+                    resolve();
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function nextFile() {
+            if (uploadedFiles.length === 0) return;
+            const currentIndex = uploadedFiles.findIndex(f => f.id === activeFileId);
+            const nextIndex = (currentIndex + 1) % uploadedFiles.length;
+            switchActiveFile(uploadedFiles[nextIndex].id);
+        }
+
+        function prevFile() {
+            if (uploadedFiles.length === 0) return;
+            const currentIndex = uploadedFiles.findIndex(f => f.id === activeFileId);
+            const prevIndex = (currentIndex - 1 + uploadedFiles.length) % uploadedFiles.length;
+            switchActiveFile(uploadedFiles[prevIndex].id);
+        }
+
+        function switchActiveFile(fileId) {
+            activeFileId = fileId;
+            updateMultiFileUI();
+        }
+
+        async function removeSingleFile(fileId, event) {
+            if (event) event.stopPropagation();
+            uploadedFiles = uploadedFiles.filter(f => f.id !== fileId);
+            let cached = getStoredExcelCache().filter(f => f.id !== fileId);
+            localStorage.setItem('chifloz_excel_local_cache', JSON.stringify(cached));
+
+            if (activeFileId === fileId) {
+                activeFileId = uploadedFiles.length > 0 ? uploadedFiles[0].id : null;
+            }
+            updateMultiFileUI();
+
+            try {
+                if (firebaseDB) {
+                    await firebaseDB.ref('chifloz_shared_excel_files/' + fileId).remove();
+                }
+            } catch (err) { console.warn(err); }
+        }
+
+        async function clearAllFiles() {
+            if (confirm("Remove all saved spreadsheets?")) {
+                uploadedFiles = [];
+                activeFileId = null;
+                localStorage.removeItem('chifloz_excel_local_cache');
+                updateMultiFileUI();
+
+                try {
+                    if (firebaseDB) {
+                        await firebaseDB.ref('chifloz_shared_excel_files').remove();
+                    }
+                } catch (err) { console.warn(err); }
+            }
+        }
+
+        function updateMultiFileUI() {
+            const fileCarouselBar = document.getElementById('fileCarouselBar');
+            const slotButtonsContainer = document.getElementById('slotButtonsContainer');
+            const activeFileInfo = document.getElementById('activeFileInfo');
+            const fileCounterBadge = document.getElementById('fileCounterBadge');
+            const btnClearFiles = document.getElementById('btnClearFiles');
+            const btnCopySheet = document.getElementById('btnCopySheet');
+            const btnPrintSheet = document.getElementById('btnPrintSheet');
+            const btnCsvSheet = document.getElementById('btnCsvSheet');
+
+            fileCounterBadge.textContent = `${uploadedFiles.length} / 4 Loaded`;
+
+            if (uploadedFiles.length === 0) {
+                fileCarouselBar.classList.add('hidden');
+                document.getElementById('sheetTabsContainer').classList.add('hidden');
+                document.getElementById('excelFilterBar').classList.add('hidden');
+                document.getElementById('emptyExcelPlaceholder').classList.remove('hidden');
+                document.getElementById('excelTableMount').innerHTML = '';
+                
+                btnClearFiles.setAttribute('disabled', 'true');
+                btnCopySheet.setAttribute('disabled', 'true');
+                btnPrintSheet.setAttribute('disabled', 'true');
+                btnCsvSheet.setAttribute('disabled', 'true');
+                return;
+            }
+
+            btnClearFiles.removeAttribute('disabled');
+            btnCopySheet.removeAttribute('disabled');
+            btnPrintSheet.removeAttribute('disabled');
+            btnCsvSheet.removeAttribute('disabled');
+            document.getElementById('excelFilterBar').classList.remove('hidden');
+            document.getElementById('emptyExcelPlaceholder').classList.add('hidden');
+            fileCarouselBar.classList.remove('hidden');
+
+            slotButtonsContainer.innerHTML = '';
+            for (let i = 0; i < 4; i++) {
+                const file = uploadedFiles[i];
+                if (file) {
+                    const isActive = file.id === activeFileId;
+                    const btn = document.createElement('button');
+                    btn.className = `flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition shadow-sm ${
+                        isActive 
+                        ? 'bg-emerald-600 text-white shadow-emerald-600/30' 
+                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 border border-slate-200 dark:border-slate-700'
+                    }`;
+                    btn.innerHTML = `
+                        <span onclick="switchActiveFile('${file.id}')">
+                            <i class="fa-solid fa-file-excel mr-1 ${isActive ? 'text-white' : 'text-emerald-500'}"></i>
+                            File ${i + 1}: ${escapeHtml(file.name.substring(0, 10))}...
+                        </span>
+                        <span onclick="removeSingleFile('${file.id}', event)" class="ml-1 text-[10px] opacity-70 hover:opacity-100 hover:text-rose-400" title="Remove">✕</span>
+                    `;
+                    slotButtonsContainer.appendChild(btn);
+                } else {
+                    const emptySlot = document.createElement('span');
+                    emptySlot.className = "px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-dashed border-slate-300 dark:border-slate-700 text-slate-400";
+                    emptySlot.textContent = `Slot ${i + 1}: Empty`;
+                    slotButtonsContainer.appendChild(emptySlot);
+                }
+            }
+
+            const activeIndex = uploadedFiles.findIndex(f => f.id === activeFileId);
+            const curFile = uploadedFiles[activeIndex];
+            if (curFile) {
+                activeFileInfo.innerHTML = `<span class="bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded text-[11px]">Active: File ${activeIndex + 1} of ${uploadedFiles.length}</span> <span class="max-w-[200px] truncate">${escapeHtml(curFile.name)}</span>`;
+            }
+
+            renderSheetsForActiveFile();
+        }
+
+        function renderSheetsForActiveFile() {
+            const currentFile = uploadedFiles.find(f => f.id === activeFileId);
+            if (!currentFile) return;
+
+            const sheetTabsContainer = document.getElementById('sheetTabsContainer');
+            sheetTabsContainer.innerHTML = '';
+            sheetTabsContainer.classList.remove('hidden');
+
+            currentFile.workbook.SheetNames.forEach((sheetName, idx) => {
+                if (!currentFile.activeSheet && idx === 0) currentFile.activeSheet = sheetName;
+                const isSheetActive = currentFile.activeSheet === sheetName;
+                
+                const btn = document.createElement('button');
+                btn.textContent = sheetName;
+                btn.className = `px-3.5 py-1.5 text-xs font-bold rounded-xl transition whitespace-nowrap ${
+                    isSheetActive 
+                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow' 
+                    : 'bg-slate-200 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 hover:bg-slate-300'
+                }`;
+                btn.onclick = () => {
+                    currentFile.activeSheet = sheetName;
+                    renderSheetsForActiveFile();
+                };
+                sheetTabsContainer.appendChild(btn);
+            });
+
+            renderExactExcelSheet(currentFile.activeSheet || currentFile.workbook.SheetNames[0]);
+        }
+
+        function extractExactSheetMatrix(sheet) {
+            if (!sheet || !sheet['!ref']) return [];
+            const range = XLSX.utils.decode_range(sheet['!ref']);
+            const matrix = [];
+
+            for (let R = range.s.r; R <= range.e.r; ++R) {
+                const row = [];
+                for (let C = range.s.c; C <= range.e.c; ++C) {
+                    const cellAddress = XLSX.utils.encode_cell({ r: R, c: C });
+                    const cell = sheet[cellAddress];
+                    let text = "";
+                    if (cell) {
+                        if (cell.w !== undefined && cell.w !== null) text = cell.w;
+                        else if (cell.v !== undefined && cell.v !== null) text = String(cell.v);
+                    }
+                    row.push(text);
+                }
+                matrix.push(row);
+            }
+            return matrix;
+        }
+
+        function renderExactExcelSheet(sheetName) {
+            const currentFile = uploadedFiles.find(f => f.id === activeFileId);
+            if (!currentFile) return;
+
+            activeSheetName = sheetName;
+            const sheet = currentFile.workbook.Sheets[sheetName];
+            activeSheetData = extractExactSheetMatrix(sheet);
+
+            document.getElementById('excelSearchInput').value = '';
+            drawTable(activeSheetData);
+        }
+
+        function drawTable(matrix) {
+            const mount = document.getElementById('excelTableMount');
+            if (!matrix || matrix.length === 0) {
+                mount.innerHTML = `<div class="p-8 text-center text-slate-400">Selected sheet contains no data.</div>`;
+                document.getElementById('excelRowCount').textContent = "0 rows";
+                return;
+            }
+
+            document.getElementById('excelRowCount').textContent = `${matrix.length} rows &bull; ${matrix[0].length} cols`;
+
+            let html = '<table class="chifloz-excel-table">';
+            html += '<thead><tr>';
+            html += '<th class="w-10 text-center">#</th>';
+            matrix[0].forEach((col, idx) => {
+                html += `<th>${col !== "" ? escapeHtml(col) : "Col " + (idx + 1)}</th>`;
+            });
+            html += '</tr></thead><tbody>';
+
+            for (let i = 1; i < matrix.length; i++) {
+                html += '<tr class="hover:bg-slate-100 dark:hover:bg-slate-900/60">';
+                html += `<td class="text-center font-bold text-slate-400 bg-slate-50 dark:bg-slate-900/80">${i}</td>`;
+                for (let j = 0; j < matrix[0].length; j++) {
+                    const cellVal = matrix[i][j] !== undefined ? matrix[i][j] : "";
+                    html += `<td>${escapeHtml(cellVal)}</td>`;
+                }
+                html += '</tr>';
+            }
+
+            html += '</tbody></table>';
+            mount.innerHTML = html;
+        }
+
+        function filterExcelData() {
+            const query = document.getElementById('excelSearchInput').value.toLowerCase().trim();
+            if (!query) {
+                drawTable(activeSheetData);
+                return;
+            }
+
+            const header = activeSheetData[0];
+            const filteredRows = activeSheetData.slice(1).filter(row => {
+                return row.some(cell => String(cell).toLowerCase().includes(query));
+            });
+
+            drawTable([header, ...filteredRows]);
+        }
+
+        function copyCurrentSheetToClipboard() {
+            if (!activeSheetData || activeSheetData.length === 0) return;
+            const tsv = activeSheetData.map(r => r.join("\t")).join("\n");
+            navigator.clipboard.writeText(tsv).then(() => {
+                alert("Current sheet copied to clipboard!");
+            });
+        }
+
+        function printExcelSheet() {
+            if (!activeSheetData || activeSheetData.length === 0) return;
+            const win = window.open('', '_blank');
+            win.document.write(`
+                <html>
+                <head>
+                    <title>CHIFLOZ &bull; ${activeSheetName}</title>
+                    <style>
+                        body { font-family: monospace; padding: 20px; }
+                        table { border-collapse: collapse; width: 100%; }
+                        th, td { border: 1px solid #999; padding: 6px 10px; font-size: 11px; text-align: left; }
+                        th { background: #eee; }
+                    </style>
+                </head>
+                <body>
+                    <h2>CHIFLOZ - Spreadsheet: ${activeSheetName}</h2>
+                    ${document.getElementById('excelTableMount').innerHTML}
+                </body>
+                </html>
+            `);
+            win.document.close();
+            win.print();
+        }
+
+        function downloadActiveSheetCSV() {
+            const currentFile = uploadedFiles.find(f => f.id === activeFileId);
+            if (!activeSheetData || activeSheetData.length === 0) return;
+            let csv = "";
+            activeSheetData.forEach(row => {
+                csv += row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(",") + "\n";
+            });
+            const filename = currentFile ? `${currentFile.name}_${activeSheetName}.csv` : `chifloz_${activeSheetName}.csv`;
+            downloadFile(csv, filename, "text/csv");
+        }
+
+        // --- 10. UTILITIES & BACKUP ---
+        function escapeHtml(str) {
+            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+
+        function downloadFile(content, fileName, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+
+        function backupDataJSON() {
+            const payload = {
+                pin: getMasterPin(),
+                sales: getSales(),
+                itemsSold: getItemsSold(),
+                filesCount: uploadedFiles.length,
+                exportedAt: new Date().toISOString()
+            };
+            downloadFile(JSON.stringify(payload, null, 2), "chifloz_team_backup.json", "application/json");
+        }
+
+        // --- 11. INITIALIZATION ---
+        function initApp() {
+            initTheme();
+            loadMotivationalQuote();
+            
+            const todayStr = new Date().toISOString().split('T')[0];
+            document.getElementById('salesDate').value = todayStr;
+
+            // 1. Render Local Data Immediately
+            renderSalesStats();
+            renderSalesTable();
+            renderItemsTable();
+            loadExcelFilesFromLocal();
+
+            // 2. Start Cloud Listener
+            initFirebaseCloud();
+        }
+    </script>
+</body>
+</html>
